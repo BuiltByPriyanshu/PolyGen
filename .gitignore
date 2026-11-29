@@ -17,6 +17,7 @@ build/
 # Runtime Generated 3D Assets
 storage/assets/*
 !storage/assets/.gitkeep
+storage/*.db
 
 # macOS
 .DS_Store
