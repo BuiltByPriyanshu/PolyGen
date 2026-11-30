@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import importlib
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -15,14 +16,13 @@ from app.services.job_store import job_store
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Mark any stale jobs interrupted by a prior restart as failed on startup
     job_store.recover_interrupted_jobs()
     yield
 
 
 app = FastAPI(
     title="PolyGen Orchestration Backend",
-    version="0.3.0",
+    version="0.4.0",
     description="Backend API and job orchestration for PolyGen Text-to-3D pipeline",
     lifespan=lifespan,
 )
@@ -33,7 +33,19 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition", "Content-Length", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def add_glb_asset_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/assets/") and request.url.path.endswith(".glb"):
+        filename = request.url.path.rsplit("/", 1)[-1]
+        response.headers["Content-Type"] = "model/gltf-binary"
+        response.headers["Content-Disposition"] = f'inline; filename="{filename}"'
+        response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -69,7 +81,6 @@ def health_check():
 
 @app.get("/ready", tags=["System"])
 def readiness_check():
-    """Verifies storage writability, database connectivity, and generator module status."""
     storage_ok = False
     db_ok = False
     generator_linked = False
@@ -89,7 +100,6 @@ def readiness_check():
         db_ok = False
 
     try:
-        import importlib
         importlib.import_module("generator.interface")
         generator_linked = True
     except ImportError:
