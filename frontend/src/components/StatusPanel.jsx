@@ -14,17 +14,17 @@ const HINTS = {
 };
 
 function formatElapsed(ms) {
-  const s = Math.floor(ms / 1000);
+  const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export default function StatusPanel({ job, prompt, startedAt }) {
+export default function StatusPanel({ job, prompt, startedAt, finishedAt, warning, onRetry, onStop }) {
   const [now, setNow] = useState(Date.now());
   const running = job && (job.status === "queued" || job.status === "processing");
 
   // Show real elapsed time instead of a made-up progress bar.
   useEffect(() => {
-    if (!running) return;
+    if (!running) return undefined;
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, [running]);
@@ -38,12 +38,18 @@ export default function StatusPanel({ job, prompt, startedAt }) {
     );
   }
 
+  const elapsedMs = (finishedAt || now) - startedAt;
+
   return (
     <div className="panel" aria-live="polite">
       <h2 className="panel-title">Status</h2>
       <div className="status-row">
         <span className={`badge badge-${job.status}`}>{LABELS[job.status] ?? job.status}</span>
-        {running && startedAt && <span className="elapsed">{formatElapsed(now - startedAt)}</span>}
+        {startedAt && (
+          <span className="elapsed">
+            {running ? formatElapsed(elapsedMs) : `Took ${formatElapsed(elapsedMs)}`}
+          </span>
+        )}
       </div>
 
       {job.status === "failed" ? (
@@ -51,6 +57,22 @@ export default function StatusPanel({ job, prompt, startedAt }) {
       ) : (
         <p className="muted">{HINTS[job.status]}</p>
       )}
+      {warning && <p className="warn">{warning}</p>}
+
+      {(running && onStop) || (job.status === "failed" && onRetry) ? (
+        <div className="actions-row">
+          {running && onStop && (
+            <button type="button" className="outline" onClick={onStop}>
+              Stop waiting
+            </button>
+          )}
+          {job.status === "failed" && onRetry && prompt && (
+            <button type="button" className="outline" onClick={() => onRetry(prompt)}>
+              Try again
+            </button>
+          )}
+        </div>
+      ) : null}
 
       <dl className="meta">
         <dt>Prompt sent</dt>
