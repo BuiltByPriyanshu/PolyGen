@@ -171,3 +171,16 @@ button, .secondary { font: inherit; }
   font: inherit; font-size: 0.85rem; width: 100%; color: inherit;
   border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 6px; background: #fbfbfc;
 }
+/* ---- Week 4: lighting and viewer notices ---- */
+.lighting {
+  position: absolute; right: 12px; top: 12px; max-width: 250px; font-size: 0.85rem; color: #ffffff;
+  background: rgba(20, 26, 34, 0.8); border: 1px solid #3a4757; border-radius: var(--radius);
+}
+.lighting summary { cursor: pointer; padding: 8px 12px; }
+.lighting-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.lighting label { display: flex; flex-direction: column; gap: 4px; color: var(--stage-ink); }
+.lighting label.check { flex-direction: row; align-items: center; gap: 8px; }
+.viewer-notice {
+  position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); margin: 0; padding: 6px 12px;
+  max-width: 80%; font-size: 0.85rem; text-align: center; color: #ffd37a; background: #4a2a00; border-radius: var(--radius);
+}
