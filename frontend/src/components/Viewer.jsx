@@ -1,48 +1,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Bounds, Center, Html, OrbitControls, useGLTF, useProgress } from "@react-three/drei";
+import { Bounds, Center, Html, OrbitControls, useProgress } from "@react-three/drei";
 import ViewerErrorBoundary from "./ViewerErrorBoundary.jsx";
+import ModelScene from "./ModelScene.jsx";
+import ModelInfo from "./ModelInfo.jsx";
+import LookControls from "./LookControls.jsx";
 
-function countGeometry(scene) {
-  let triangles = 0;
-  let vertices = 0;
-  scene.traverse((obj) => {
-    if (!obj.isMesh) return;
-    const position = obj.geometry.attributes.position;
-    const vertexCount = position ? position.count : 0;
-    vertices += vertexCount;
-    triangles += obj.geometry.index ? obj.geometry.index.count / 3 : vertexCount / 3;
-  });
-  return { triangles: Math.round(triangles), vertices };
-}
-
-function setWireframe(scene, value) {
-  scene.traverse((obj) => {
-    if (!obj.isMesh) return;
-    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-    materials.forEach((material) => {
-      material.wireframe = value;
-    });
-  });
-}
-
-function Model({ url, wireframe, onStats }) {
-  const { scene } = useGLTF(url);
-
-  useEffect(() => {
-    onStats(countGeometry(scene));
-  }, [scene]);
-
-  useEffect(() => {
-    setWireframe(scene, wireframe);
-    // The loader caches scenes, so always leave them in normal rendering mode.
-    return () => setWireframe(scene, false);
-  }, [scene, wireframe]);
-
-  return <primitive object={scene} />;
-}
-
-// Shows real download progress while the .glb is being fetched.
+// Shows real download progress while the model is being fetched.
 function Loader() {
   const { progress } = useProgress();
   return (
@@ -52,14 +16,21 @@ function Loader() {
   );
 }
 
-export default function Viewer({ assetUrl }) {
+export default function Viewer({ source }) {
   // Changing resetKey remounts the scene, which restores the default camera framing.
   const [resetKey, setResetKey] = useState(0);
-  const [wireframe, setWireframeOn] = useState(false);
+  const [wireframe, setWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [stats, setStats] = useState(null);
+  const [look, setLook] = useState("normal");
+  const [info, setInfo] = useState(null);
 
-  if (!assetUrl) {
+  const url = source ? source.url : null;
+  useEffect(() => {
+    setInfo(null);
+    setLook("normal");
+  }, [url]);
+
+  if (!source) {
     return (
       <div className="stage-message">
         <p className="muted">Your model will appear here.</p>
@@ -69,7 +40,7 @@ export default function Viewer({ assetUrl }) {
 
   return (
     <div className="viewer">
-      <ViewerErrorBoundary key={`${assetUrl}-${resetKey}`}>
+      <ViewerErrorBoundary key={`${source.url}-${source.textureUrl}-${resetKey}`}>
         <Canvas camera={{ position: [2, 1.5, 3], fov: 45 }} dpr={[1, 2]}>
           <ambientLight intensity={0.7} />
           <directionalLight position={[5, 8, 5]} intensity={1.6} />
@@ -78,7 +49,7 @@ export default function Viewer({ assetUrl }) {
             {/* Bounds + Center auto-frame any model, whatever its size or origin. */}
             <Bounds fit clip observe margin={1.3}>
               <Center>
-                <Model url={assetUrl} wireframe={wireframe} onStats={setStats} />
+                <ModelScene source={source} look={look} wireframe={wireframe} onInfo={setInfo} />
               </Center>
             </Bounds>
           </Suspense>
@@ -86,34 +57,21 @@ export default function Viewer({ assetUrl }) {
         </Canvas>
       </ViewerErrorBoundary>
 
-      {stats && (
-        <p className="viewer-stats">
-          {stats.triangles.toLocaleString()} triangles · {stats.vertices.toLocaleString()} vertices
-        </p>
-      )}
+      <ModelInfo info={info} source={source} />
 
       <div className="viewer-actions">
-        <button
-          type="button"
-          className="secondary"
-          aria-pressed={autoRotate}
-          onClick={() => setAutoRotate((v) => !v)}
-        >
-          Auto-rotate
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          aria-pressed={wireframe}
-          onClick={() => setWireframeOn((v) => !v)}
-        >
+        <LookControls look={look} onLook={setLook} info={info} />
+        <button type="button" className="secondary" aria-pressed={wireframe} onClick={() => setWireframe((v) => !v)}>
           Wireframe
+        </button>
+        <button type="button" className="secondary" aria-pressed={autoRotate} onClick={() => setAutoRotate((v) => !v)}>
+          Auto-rotate
         </button>
         <button type="button" className="secondary" onClick={() => setResetKey((k) => k + 1)}>
           Reset view
         </button>
-        <a className="secondary" href={assetUrl} download target="_blank" rel="noreferrer">
-          Download .glb
+        <a className="secondary" href={source.url} download={source.name || ""} target="_blank" rel="noreferrer">
+          Download model
         </a>
       </div>
     </div>
